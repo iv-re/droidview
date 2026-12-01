@@ -44,11 +44,21 @@ struct ScreenShape: Codable, Equatable {
     static func parse(_ s: String, fallbackRadius: Double) -> ScreenShape? {
         // Nothing useful until the display service is up.
         guard s.contains("DisplayDeviceInfo") else { return nil }
-        let radius = firstMatch(#"RoundedCorner\{position=TopLeft, radius=(\d+)"#, in: s).flatMap(Double.init) ?? fallbackRadius
+        // A guest that declares rounded corners also paints them: SystemUI's ScreenDecorOverlay
+        // puts black corners into the very frames we stream. Its curve is fuller than a
+        // continuous corner of the same radius (Pixel 9 overlay, r=132: 70 px vs 62 px in
+        // from the edge, 20 px down), so clipping at that radius leaves a black wedge between
+        // picture and bezel. Clip a bit wider so our curve covers theirs and stays the only edge.
+        let guestRadius = firstMatch(#"RoundedCorner\{position=TopLeft, radius=(\d+)"#, in: s).flatMap(Double.init)
+        let radius = guestRadius.map { $0 * guestCornerCover } ?? fallbackRadius
         let spec = firstMatch(#"cutoutSpec=\{([^}]*)\}"#, in: s)
         let density = firstMatch(#"density=\{([\d.]+)\}"#, in: s).flatMap(Double.init) ?? 1
         return ScreenShape(cornerRadius: radius, cutoutSpec: spec?.isEmpty == true ? nil : spec, density: density)
     }
+
+    /// Continuous-corner radius per unit of guest radius that fully covers the guest's painted
+    /// corner (measured on the Pixel 9 overlay: 1.15 just covers it, 1.2 leaves a margin).
+    static let guestCornerCover = 1.2
 
     private static func firstMatch(_ pattern: String, in s: String) -> String? {
         guard let re = try? NSRegularExpression(pattern: pattern),
