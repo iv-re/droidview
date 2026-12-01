@@ -9,6 +9,9 @@ final class DevicesModel {
     var emulatorInstalled = true
     var selection: String?
     var filter = ""
+    /// A destructive action waiting for the user's OK. Kept here, not in the view that asks,
+    /// because that view may be a context menu's content, which is gone once the menu closes.
+    var pendingConfirm: PendingConfirm?
 
     /// Opens (and if needed boots) a device window, with extra emulator flags.
     @ObservationIgnored var open: (String, [String]) -> Void = { _, _ in }
@@ -86,5 +89,14 @@ final class DevicesModel {
         rows.removeAll { $0.id == r.id }
         selection = rows.first?.id
         refresh()
+    }
+}
+
+enum PendingConfirm {
+    case wipe(DeviceRow)
+    case trash(DeviceRow)
+
+    var row: DeviceRow {
+        switch self { case .wipe(let r), .trash(let r): r }
     }
 }

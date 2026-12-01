@@ -35,6 +35,7 @@ struct DevicesView: View {
             }
         }
         .navigationTitle("Devices")
+        .modifier(DeviceConfirmations(model: model))
         .onAppear { model.windowVisible = true }
         .onDisappear { model.windowVisible = false }
     }
@@ -67,13 +68,40 @@ struct DevicesView: View {
     }
 }
 
+/// The Wipe and Trash confirmations, shown by the window whichever menu or toolbar asked.
+private struct DeviceConfirmations: ViewModifier {
+    @Bindable var model: DevicesModel
+
+    private func isPresented(_ match: @escaping (PendingConfirm) -> Bool) -> Binding<Bool> {
+        Binding(get: { model.pendingConfirm.map(match) ?? false },
+                set: { if !$0 { model.pendingConfirm = nil } })
+    }
+
+    func body(content: Content) -> some View {
+        let row = model.pendingConfirm?.row
+        content
+            .confirmationDialog("Wipe all data on “\(row?.avd.name ?? "")”?",
+                                isPresented: isPresented { if case .wipe = $0 { true } else { false } },
+                                presenting: row) { r in
+                Button("Wipe Data and Boot", role: .destructive) { model.open(r.id, ["-wipe-data"]) }
+            } message: { _ in
+                Text("Apps, accounts and settings are erased and the device boots as new. This can’t be undone.")
+            }
+            .confirmationDialog("Move “\(row?.avd.name ?? "")” to the Trash?",
+                                isPresented: isPresented { if case .trash = $0 { true } else { false } },
+                                presenting: row) { r in
+                Button("Move to Trash", role: .destructive) { model.moveToTrash(r) }
+            } message: { _ in
+                Text("The virtual device and its data are moved to the Trash.")
+            }
+    }
+}
+
 /// Open / Shut Down / Cold Boot / Wipe / Finder / Trash — shared by the toolbar and context menus.
 struct DeviceActions: View {
     let row: DeviceRow
     let model: DevicesModel
     var inMenu = false
-    @State private var confirmWipe = false
-    @State private var confirmTrash = false
 
     var body: some View {
         let on = row.state != .shutDown
@@ -96,22 +124,12 @@ struct DeviceActions: View {
                     .help("More actions")
             }
         }
-        .confirmationDialog("Wipe all data on “\(row.avd.name)”?", isPresented: $confirmWipe) {
-            Button("Wipe Data and Boot", role: .destructive) { model.open(row.id, ["-wipe-data"]) }
-        } message: {
-            Text("Apps, accounts and settings are erased and the device boots as new. This can’t be undone.")
-        }
-        .confirmationDialog("Move “\(row.avd.name)” to the Trash?", isPresented: $confirmTrash) {
-            Button("Move to Trash", role: .destructive) { model.moveToTrash(row) }
-        } message: {
-            Text("The virtual device and its data are moved to the Trash.")
-        }
     }
 
     @ViewBuilder private var more: some View {
         let off = row.state == .shutDown
         Button("Cold Boot") { model.open(row.id, ["-no-snapshot-load"]) }.disabled(!off)
-        Button("Wipe Data…") { confirmWipe = true }.disabled(!off)
+        Button("Wipe Data…") { model.pendingConfirm = .wipe(row) }.disabled(!off)
         Divider()
         Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([row.avd.directory]) }
         Button("Copy Identifier") {
@@ -119,7 +137,7 @@ struct DeviceActions: View {
             NSPasteboard.general.setString(row.id, forType: .string)
         }
         Divider()
-        Button("Move to Trash…") { confirmTrash = true }.disabled(!off)
+        Button("Move to Trash…") { model.pendingConfirm = .trash(row) }.disabled(!off)
     }
 }
 
