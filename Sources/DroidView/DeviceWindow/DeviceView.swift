@@ -19,8 +19,7 @@ final class DeviceView: NSView {
 
     // Portrait geometry, in points, relative to the device's own top-left corner.
     private var screenSize = CGSize.zero
-    /// Points per dp: the unit `Body` is expressed in (Simulator's chrome is in points
-    /// at 100%, so 1 dp here = 1 pt there).
+    /// Points per dp: the unit `Body` is expressed in (at 100% scale 1 dp = 1 pt).
     private var u: CGFloat = 0
 
     private let device = CALayer()       // portrait-oriented body, rotated as a whole
@@ -95,9 +94,8 @@ final class DeviceView: NSView {
 
     // MARK: - Geometry
 
-    /// Simulator's phone chrome (DeviceKit phone11.devicechrome, measured off its PDFs),
-    /// in dp. Only the corner radius is adapted: it follows the guest's display corners,
-    /// concentric with the screen, the way Simulator's 80 pt = screen radius + inset.
+    /// The phone body, in dp. Its corner radius is not fixed: it follows the guest's display
+    /// corners, so the outer edge stays concentric with the screen (radius = screen radius + inset).
     enum Body {
         /// Visible outer edge → screen, the same on every side.
         static let inset: CGFloat = 16
@@ -107,8 +105,8 @@ final class DeviceView: NSView {
             (1, 144 / 255, 1),       // highlight
             (5, 57 / 255, 1),        // frame
         ]
-        /// Simulator's buttons are 16 pt wide and sit under the body: offset "normal" shows
-        /// ~2 pt, "rollover" (hover) slides them 5 pt further out.
+        /// Side buttons are 16 pt wide and sit under the body: at rest ~2 pt shows,
+        /// on hover they slide 5 pt further out.
         static let buttonWidth: CGFloat = 16
         static let buttonOut: CGFloat = 2
         static let buttonHoverOut: CGFloat = 7
@@ -217,8 +215,8 @@ final class DeviceView: NSView {
         bands.frame = bodyRect
         bands.sublayers?.forEach { $0.removeFromSuperlayer() }
         var d: CGFloat = 0
-        // Apple's continuous (superellipse-like) corners, as in Simulator's chrome PDFs:
-        // each ring is a bordered layer so Core Animation draws the continuous curve.
+        // Continuous (superellipse-like) corners: each ring is a bordered layer so
+        // Core Animation draws the continuous curve.
         for (w, white, alpha) in Body.rings {
             let bw = w * u
             let ring = CALayer()
@@ -309,7 +307,7 @@ final class DeviceView: NSView {
         CATransaction.commit()
     }
 
-    // MARK: - Hover (side buttons slide out, like Simulator's "rollover")
+    // MARK: - Hover (side buttons slide out)
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()

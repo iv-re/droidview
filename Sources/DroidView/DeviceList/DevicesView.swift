@@ -225,7 +225,7 @@ struct DeviceDetail: View {
         }
     }
 
-    // MARK: Header (Xcode Devices style: facts on the left, the phone on the right)
+    // MARK: Header (facts on the left, the phone on the right)
 
     private var header: some View {
         HStack(alignment: .top, spacing: 24) {
@@ -335,7 +335,7 @@ struct DeviceDetail: View {
     }
 }
 
-/// Plain status text with a small coloured dot, the way Finder and Xcode show state.
+/// Plain status text with a small coloured dot.
 struct StatusText: View {
     let state: DeviceRow.State
     let text: String

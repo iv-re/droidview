@@ -1,6 +1,6 @@
 # DroidView
 
-A native macOS window for the Android Emulator.
+A native macOS app for the Android Emulator: device windows, AVD management and emulator controls.
 
 ![DroidView](docs/screenshot.png)
 

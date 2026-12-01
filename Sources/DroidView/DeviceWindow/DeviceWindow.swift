@@ -1,7 +1,7 @@
 import AppKit
 import IOSurface
 
-/// A regular titled window, like Simulator's: transparent background, the system toolbar
+/// A regular titled window: transparent background, the system toolbar
 /// (glass capsule on macOS 26) with the real traffic lights and title/subtitle, and the
 /// phone drawn in the content below it.
 final class DeviceWindow: NSWindow {}
@@ -9,15 +9,15 @@ final class DeviceWindow: NSWindow {}
 /// Places the phone under the titlebar of the full-size content view.
 ///
 /// The dark plate on top is the window's real titlebar (not transparent), with its bottom
-/// corners rounded — that is what Simulator does, and it gives exactly the same colour
-/// (sRGB 40 in every state) and the same bright top rim.
+/// corners rounded: that keeps the system's own colour (sRGB 40 in every state) and its
+/// bright top rim, which a hand-drawn plate would only approximate.
 final class RootView: NSView {
     let device: DeviceView
     static let gap: CGFloat = 12
     /// The window (and so the titlebar plate) is a bit wider than the phone body;
     /// the side buttons live in that margin.
     static let overhang: CGFloat = 10
-    /// Below this window width the toolbar switches to Simulator's compact layout:
+    /// Below this window width the toolbar switches to the compact layout:
     /// one-line title on top, buttons centred on a second row.
     /// Starts at the measured width where "Pixel 9 / Android 15" + 3 buttons stop fitting;
     /// raised at runtime if the toolbar still overflows (longer AVD names).
@@ -121,7 +121,7 @@ final class DeviceWindowController: NSWindowController, NSWindowDelegate, NSTool
         tb.displayMode = .iconOnly
         tb.allowsUserCustomization = false
         win.toolbar = tb
-        // Simulator does the same (private NSToolbar setter): without it the inline title
+        // Private NSToolbar setter (guarded by responds(to:)): without it the inline title
         // reserves ~160 pt and the buttons stop fitting long before the window looks narrow.
         let sel = NSSelectorFromString("setMinimumInlineWindowTitleWidth:")
         if tb.responds(to: sel) {
@@ -150,7 +150,7 @@ final class DeviceWindowController: NSWindowController, NSWindowDelegate, NSTool
     }
 
     /// Narrowest unified window: traffic lights (92) + title + the button group with its
-    /// trailing margin (~43 per button + 4). Below it Simulator switches to the two-row layout.
+    /// trailing margin (~43 per button + 4). Below it the toolbar switches to the two-row layout.
     static func unifiedMinWidth(_ avd: AVDInfo) -> CGFloat { 92 + titleTextWidth(avd) + 4 + 43 * CGFloat(buttons.count) }
     static let buttons: [NSToolbarItem.Identifier] = [.back, .home, .shot, .rotate, .controls]
 
@@ -379,7 +379,7 @@ final class DeviceWindowController: NSWindowController, NSWindowDelegate, NSTool
         window?.invalidateShadow()
     }
 
-    /// Simulator's two layouts: unified (title + subtitle left, buttons right) when wide,
+    /// Two toolbar layouts: unified (title + subtitle left, buttons right) when wide,
     /// expanded (one-line "Name – OS" title, buttons centred below) when narrow.
     private func updateToolbarStyle() {
         guard let win = window, let tb = win.toolbar else { return }
@@ -406,7 +406,7 @@ final class DeviceWindowController: NSWindowController, NSWindowDelegate, NSTool
                 tb.removeItem(at: i)
             }
         }
-        // Round the bottom of the real titlebar into Simulator's plate.
+        // Round the bottom of the real titlebar into a plate.
         if let c = win.standardWindowButton(.closeButton)?.superview?.superview {
             c.wantsLayer = true
             c.layer?.cornerRadius = compact ? 16 : windowCornerRadius(win)
@@ -445,7 +445,7 @@ final class DeviceWindowController: NSWindowController, NSWindowDelegate, NSTool
 
     private static let plateID = NSUserInterfaceItemIdentifier("DroidViewTitlebarPlate")
 
-    /// Simulator never folds buttons into ">>": if the unified toolbar overflows, the
+    /// Buttons never fold into ">>": if the unified toolbar overflows, the
     /// window is too narrow for this title, so remember that width and go compact.
     private func checkToolbarOverflow() {
         guard let win = window, !root.compact,

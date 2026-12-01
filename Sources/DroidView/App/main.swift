@@ -84,7 +84,7 @@ final class AppState {
     @ObservationIgnored var openDevices: (() -> Void)?
 }
 
-/// AppKit side of the app: the device windows (custom-drawn, one per AVD, like Simulator),
+/// AppKit side of the app: the device windows (custom-drawn, one per AVD),
 /// the Dock menu and emulator shutdown. The Devices window and the menus are SwiftUI.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var controllers: [String: DeviceWindowController] = [:]
