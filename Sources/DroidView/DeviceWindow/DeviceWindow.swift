@@ -70,6 +70,8 @@ final class DeviceWindowController: NSWindowController, NSWindowDelegate, NSTool
 
     /// Main thread only.
     private var client: EmulatorClient?
+    /// adb serial of the device ("emulator-5554"), once connected.
+    private var adbSerial: String?
     private let launcher = EmulatorLauncher()
     /// Set on main when the window closes; read by the connect and shape queues.
     private let closingLock = NSLock()
@@ -303,6 +305,7 @@ final class DeviceWindowController: NSWindowController, NSWindowDelegate, NSTool
             self.deviceView.client = c
         let controls = ControlsModel.for(self.avd.id)
             controls.serial = emu.adbSerial
+            self.adbSerial = emu.adbSerial
             controls.client = c
             self.pushPasteboard()
             c.streamClipboard { [weak self] text in
@@ -530,12 +533,23 @@ final class DeviceWindowController: NSWindowController, NSWindowDelegate, NSTool
         deviceView.flashScreen()
         NSSound(named: "Grab")?.play()
         let name = avd.name
-        c.screenshotPNG().whenSuccess { data in
-            let fmt = DateFormatter()
-            fmt.dateFormat = "yyyy-MM-dd 'at' HH.mm.ss"
-            let desktop = FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask)[0]
-            let url = desktop.appendingPathComponent("\(name) \(fmt.string(from: Date())).png")
-            try? data.write(to: url)
+        let serial = adbSerial
+        DispatchQueue.global(qos: .userInitiated).async {
+            // adb's screencap leaves out SystemUI's painted corners and cutout; the emulator's
+            // own screenshot is the displayed frame with them, so it is only the fallback.
+            if let serial, let png = ADB.screencapPNG(serial) {
+                Self.saveScreenshot(png, name: name)
+            } else {
+                c.screenshotPNG().whenSuccess { Self.saveScreenshot($0, name: name) }
+            }
         }
+    }
+
+    private static func saveScreenshot(_ data: Data, name: String) {
+        let fmt = DateFormatter()
+        fmt.dateFormat = "yyyy-MM-dd 'at' HH.mm.ss"
+        let desktop = FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask)[0]
+        let url = desktop.appendingPathComponent("\(name) \(fmt.string(from: Date())).png")
+        try? data.write(to: url)
     }
 }

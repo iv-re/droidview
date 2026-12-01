@@ -198,6 +198,11 @@ struct RunningEmulator {
 enum ADB {
     /// Runs platform-tools adb and returns stdout, or nil if it failed or took longer than `timeout`.
     static func run(_ args: [String], timeout: TimeInterval = 5) -> String? {
+        runData(args, timeout: timeout).map { String(decoding: $0, as: UTF8.self) }
+    }
+
+    /// Same as `run`, with stdout as raw bytes (for `exec-out screencap -p`).
+    static func runData(_ args: [String], timeout: TimeInterval = 5) -> Data? {
         let p = Process()
         p.executableURL = SDK.root.appendingPathComponent("platform-tools/adb")
         p.arguments = args
@@ -211,7 +216,16 @@ enum ADB {
         p.waitUntilExit()
         timer.cancel()
         guard p.terminationReason == .exit, p.terminationStatus == 0 else { return nil }
-        return String(decoding: data, as: UTF8.self)
+        return data
+    }
+
+    /// PNG of the device's screen as Android composes it for screenshots: without the
+    /// rounded corners and cutout SystemUI paints over the display (those overlay windows
+    /// are excluded from screenshots, unlike the emulator's own frames). nil on failure.
+    static func screencapPNG(_ serial: String) -> Data? {
+        guard let d = runData(["-s", serial, "exec-out", "screencap", "-p"], timeout: 10),
+              d.starts(with: [0x89, 0x50, 0x4E, 0x47]) else { return nil }
+        return d
     }
 
     /// sys.boot_completed of the device with that serial ("emulator-5554").
